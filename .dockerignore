@@ -1,8 +1,27 @@
+# Git
+.git/
+.gitignore
+
+# Python caches
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Input / output pictures are mounted at runtime, not baked into the image
 *.png
 *.jpg
 *.jpeg
 *.webp
 *_detected.*
-.git/
+
+# Local config / secrets
+.env
+.env.*
