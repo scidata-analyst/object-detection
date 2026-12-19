@@ -64,8 +64,13 @@ def main() -> int:
         cli_out = tmp / "cli_detected.png"
         proc = subprocess.run(
             [
-                sys.executable, str(Path(detect.__file__).resolve()),
-                str(image_path), "--conf", "0.25", "-o", str(cli_out),
+                sys.executable,
+                str(Path(detect.__file__).resolve()),
+                str(image_path),
+                "--conf",
+                "0.25",
+                "-o",
+                str(cli_out),
             ],
             capture_output=True,
             text=True,
@@ -78,8 +83,12 @@ def main() -> int:
         assert cli_out.is_file()
 
         print("PASS: lightweight object detector verified")
-        print(json.dumps({"image": str(image_path), "count": len(found),
-                          "objects": found}, indent=2))
+        print(
+            json.dumps(
+                {"image": str(image_path), "count": len(found), "objects": found},
+                indent=2,
+            )
+        )
         return 0
 
 

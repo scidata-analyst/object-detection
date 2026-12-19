@@ -22,10 +22,22 @@ MODEL_PATH = MODEL_DIR / "detect.tflite"
 LABELS_PATH = MODEL_DIR / "labelmap.txt"
 
 PALETTE = [
-    (255, 99, 71), (46, 139, 87), (65, 105, 225), (255, 165, 0),
-    (138, 43, 226), (0, 150, 199), (220, 20, 60), (32, 178, 170),
-    (255, 140, 0), (199, 21, 133), (0, 191, 255), (255, 215, 0),
-    (50, 205, 50), (255, 105, 180), (70, 130, 180), (238, 104, 44),
+    (255, 99, 71),
+    (46, 139, 87),
+    (65, 105, 225),
+    (255, 165, 0),
+    (138, 43, 226),
+    (0, 150, 199),
+    (220, 20, 60),
+    (32, 178, 170),
+    (255, 140, 0),
+    (199, 21, 133),
+    (0, 191, 255),
+    (255, 215, 0),
+    (50, 205, 50),
+    (255, 105, 180),
+    (70, 130, 180),
+    (238, 104, 44),
 ]
 
 
@@ -33,6 +45,7 @@ def load_labels() -> list[str]:
     """COCO label names; the TFLite file starts with '???' for background."""
     if not LABELS_PATH.is_file():
         raise RuntimeError(f"Label file is missing: {LABELS_PATH}")
+
     labels = [line.strip() for line in LABELS_PATH.read_text().splitlines()]
     return [label for label in labels if label and label != "???"]
 
@@ -40,6 +53,7 @@ def load_labels() -> list[str]:
 def load_interpreter() -> tflite.Interpreter:
     if not MODEL_PATH.is_file():
         raise RuntimeError(f"Model file is missing: {MODEL_PATH}")
+
     interpreter = tflite.Interpreter(str(MODEL_PATH))
     interpreter.allocate_tensors()
     return interpreter
@@ -50,9 +64,11 @@ def _output_indices(interpreter: tflite.Interpreter) -> tuple[int, int, int, int
     details = sorted(interpreter.get_output_details(), key=lambda d: d["index"])
     if len(details) != 4:
         raise RuntimeError("Unexpected model output layout")
+
     boxes = next(d["index"] for d in details if tuple(d["shape"][-1:]) == (4,))
     rest = [d for d in details if d["index"] != boxes]
     names = sorted(rest, key=lambda d: d["index"])
+
     return boxes, names[0]["index"], names[1]["index"], names[2]["index"]
 
 
@@ -65,17 +81,21 @@ def _nms(boxes: np.ndarray, scores: np.ndarray, limit: float = 0.5) -> list[int]
         keep.append(current)
         if order.size == 1:
             break
+
         rest = order[1:]
         xx1 = np.maximum(boxes[current, 0], boxes[rest, 0])
         yy1 = np.maximum(boxes[current, 1], boxes[rest, 1])
         xx2 = np.minimum(boxes[current, 2], boxes[rest, 2])
         yy2 = np.minimum(boxes[current, 3], boxes[rest, 3])
         inter = np.maximum(0, xx2 - xx1) * np.maximum(0, yy2 - yy1)
-        area_a = (boxes[current, 2] - boxes[current, 0]) * (boxes[current, 3] - boxes[current, 1])
+        area_a = (boxes[current, 2] - boxes[current, 0]) * (
+            boxes[current, 3] - boxes[current, 1]
+        )
         area_b = (boxes[rest, 2] - boxes[rest, 0]) * (boxes[rest, 3] - boxes[rest, 1])
         union = area_a + area_b - inter
         iou = inter / np.maximum(union, 1e-6)
         order = rest[iou <= limit]
+
     return keep
 
 
@@ -106,6 +126,7 @@ def detect(
         score = float(raw_scores[i])
         if score < conf_threshold:
             continue
+
         cls = int(raw_classes[i])
         label = labels[cls] if 0 <= cls < len(labels) else f"class_{cls}"
         if only_classes and label not in only_classes:
@@ -119,6 +140,7 @@ def detect(
         by2 = int(max(0, min(height - 1, y2 * height)))
         if bx2 <= bx1 or by2 <= by1:
             continue
+
         candidates.append((score, cls, (bx1, by1, bx2, by2)))
 
     if not candidates:
@@ -131,7 +153,11 @@ def detect(
 
     return [
         {
-            "label": labels[candidates[i][1]] if 0 <= candidates[i][1] < len(labels) else f"class_{candidates[i][1]}",
+            "label": (
+                labels[candidates[i][1]]
+                if 0 <= candidates[i][1] < len(labels)
+                else f"class_{candidates[i][1]}"
+            ),
             "confidence": round(candidates[i][0], 4),
             "box": list(candidates[i][2]),
         }
@@ -147,6 +173,7 @@ def draw(image: Image.Image, objects: list[dict]) -> Image.Image:
         font = ImageFont.load_default()
     except OSError:
         font = None
+
     width = out.width
 
     for obj in objects:
@@ -154,12 +181,17 @@ def draw(image: Image.Image, objects: list[dict]) -> Image.Image:
         colour = PALETTE[hash(obj["label"]) % len(PALETTE)]
         painter.rectangle((x1, y1, x2, y2), outline=colour, width=2)
         text = f'{obj["label"]} {obj["confidence"]:.2f}'
-        text_w = painter.textlength(text, font=font) if hasattr(painter, "textlength") else len(text) * 6
+        text_w = (
+            painter.textlength(text, font=font)
+            if hasattr(painter, "textlength")
+            else len(text) * 6
+        )
         label_h = 16
         ty = y1 - label_h if y1 - label_h > 0 else min(y1 + 2, out.height - label_h)
         tx = min(x1, width - int(text_w) - 6)
         painter.rectangle((tx, ty, tx + int(text_w) + 6, ty + label_h), fill=colour)
         painter.text((tx + 3, ty + 2), text, fill=(20, 20, 20), font=font)
+
     return out
 
 
@@ -168,15 +200,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description="Detect objects in one picture (tiny, CPU only, no heavy ML stack)."
     )
     parser.add_argument("image", type=Path, help="path to the input picture")
-    parser.add_argument("-c", "--conf", type=float, default=0.4,
-                        help="minimum confidence, 0-1 (default: 0.4)")
-    parser.add_argument("--class", dest="classes", action="append", default=[],
-                        metavar="LABEL",
-                        help="only report this label, repeatable (e.g. --class person)")
-    parser.add_argument("-o", "--output", type=Path, default=None,
-                        help="annotated image path (default: <name>_detected.<ext>)")
-    parser.add_argument("--no-image", action="store_true",
-                        help="do not write the annotated image")
+    parser.add_argument(
+        "-c",
+        "--conf",
+        type=float,
+        default=0.4,
+        help="minimum confidence, 0-1 (default: 0.4)",
+    )
+    parser.add_argument(
+        "--class",
+        dest="classes",
+        action="append",
+        default=[],
+        metavar="LABEL",
+        help="only report this label, repeatable (e.g. --class person)",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        default=None,
+        help="annotated image path (default: <name>_detected.<ext>)",
+    )
+    parser.add_argument(
+        "--no-image", action="store_true", help="do not write the annotated image"
+    )
     return parser.parse_args(argv)
 
 
