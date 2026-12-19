@@ -1,0 +1,11 @@
+services:
+  detector:
+    build: .
+    image: tiny-object-detector:latest
+    container_name: objdet
+    working_dir: /data
+    volumes:
+      - .:/data
+    command: ["tail", "-f", "/dev/null"]
+    stdin_open: true
+    tty: true

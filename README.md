@@ -1,57 +1,60 @@
 # Tiny Object Detector
 
-Detect objects in a single picture. **No PyTorch, no TensorFlow, no
-Ultralytics** — just a 4 MB quantized TFLite model and three small
-dependencies (`tflite-runtime`, `Pillow`, `numpy`). The Docker image is
-~330 MB instead of the ~2 GB a torch-based setup needs.
+Detect objects in a picture. **No PyTorch, no TensorFlow, no Ultralytics** —
+just a 4 MB quantized TFLite model and three small dependencies
+(`tflite-runtime`, `Pillow`, `numpy`). Docker image is ~330 MB.
 
 The model recognises 80 COCO classes: person, bicycle, car, bus, truck, cat,
 dog, bottle, chair, sofa, and many more.
 
-## Run with Docker
+## Run with Docker Compose (simple way)
 
-Build once:
+### 1. Build and start the container
 
 ```powershell
-docker build -t tiny-object-detector .
+docker compose up -d --build
 ```
 
-Detect objects in a picture (annotated image is written next to the input):
+### 2. Go inside the container with bash
 
 ```powershell
-docker run --rm -v "${PWD}:/data" tiny-object-detector /data/picture.png
+docker exec -it objdet bash
 ```
 
-Only people, with a lower threshold:
+or:
 
 ```powershell
-docker run --rm -v "${PWD}:/data" tiny-object-detector /data/picture.png --class person --conf 0.25
+docker compose exec objdet bash
 ```
 
-JSON only, no output image:
+### 3. Run detection on your picture
 
-```powershell
-docker run --rm -v "${PWD}:/data" tiny-object-detector /data/picture.png --no-image
+You are in `/data`, which is your project folder (mounted from the host).
+So `picture.png` is right there:
+
+```bash
+python /app/detect.py picture.png
 ```
 
-Self-test inside the image (uses a generated picture, no external data):
+Output JSON prints in the terminal and `picture_detected.png` is saved next
+to the original picture (visible on your Windows folder too).
 
-```powershell
-docker run --rm --entrypoint python tiny-object-detector /app/selftest.py
+Useful variations inside the container:
+
+```bash
+python /app/detect.py /data/picture.png --class person
+python /app/detect.py /data/picture.png --conf 0.25
+python /app/detect.py /data/picture.png --no-image
+python /app/selftest.py
 ```
 
-Self-test against your own picture:
+Exit the container with `exit`.
+
+### Stop / restart
 
 ```powershell
-docker run --rm -v "${PWD}:/data" --entrypoint python tiny-object-detector /app/selftest.py /data/picture.png
-```
-
-## Run locally (optional)
-
-```powershell
-pip install -r requirements.txt
-python detect.py picture.png
-python selftest.py picture.png
+docker compose down
+docker compose up -d
 ```
 
 ## CLI options
@@ -63,10 +66,17 @@ python selftest.py picture.png
 | `-o PATH` | Where to save the annotated image |
 | `--no-image` | Skip writing the annotated image |
 
-Results are printed as JSON on stdout; status/errors go to stderr.
+## Run locally (optional)
+
+```powershell
+pip install -r requirements.txt
+python detect.py picture.png
+python selftest.py picture.png
+```
 
 ## Files
 
+- `docker-compose.yml` — keeps the container running, mounts this folder at `/data`
 - `detect.py` — detector + CLI
 - `selftest.py` — smoke test
 - `model/detect.tflite` — 4 MB quantized SSD MobileNet V1
