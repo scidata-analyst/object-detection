@@ -43,7 +43,7 @@ Useful variations inside the container:
 
 ```bash
 python /app/detect.py /data/picture.png --class person
-python /app/detect.py /data/picture.png --conf 0.25
+python /app/detect.py /data/picture.png --conf 0.75
 python /app/detect.py /data/picture.png --no-image
 python /app/selftest.py
 ```
